@@ -1,0 +1,4 @@
+dist/
+art/codex/raw/
+art/codex-samples/
+__pycache__/
