@@ -30,8 +30,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #goal span:first-child{flex:1}#goal span:nth-child(2){white-space:nowrap}
 #bottom{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;flex-direction:column;pointer-events:none}#bottom>*{pointer-events:auto}
 #sheet{display:flex;flex-direction:column;max-height:52vh;background:var(--bg);border-top:2px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -4px 16px #0004}#sheet[hidden]{display:none}
-body.tall #sheet{max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px)}body.world #sheet{max-height:40vh}body.placing #sheet{max-height:none}
-#sheetHead{display:flex;align-items:center;gap:6px;padding:8px 8px 4px 16px}#sheetHead h2{flex:1;font-size:18px}#sheetHead button{min-width:44px;min-height:40px;border:0;background:none;font-size:20px;font-weight:700;cursor:pointer;color:var(--ink)}#sheetHead:empty{display:none}
+body.tall #sheet{max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px)}body.world:not(.tall) #sheet{max-height:40vh}body.placing #sheet{max-height:none}
+#sheetHead{position:relative;display:flex;align-items:center;gap:6px;padding:14px 8px 4px 16px;touch-action:none;cursor:grab}#sheetHead::before{content:'';position:absolute;top:6px;left:calc(50% - 22px);width:44px;height:5px;border-radius:3px;background:#c9b48a}#sheetHead h2{flex:1;font-size:18px}#sheetHead button{min-width:44px;min-height:40px;border:0;background:none;font-size:20px;font-weight:700;cursor:pointer;color:var(--ink)}#sheetHead:empty{display:none}
 main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 14px}
 main>*{max-width:640px;margin-inline:auto}
 .card{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
@@ -129,6 +129,7 @@ const uncode = t => { try { return parse(decodeURIComponent(escape(atob(t.trim()
 // ---- 鏡頭：cam 是畫面中心的地圖座標，zoom 是一個圖素放大成幾個螢幕實體像素 ----
 const cv = $('cv'), ctx = cv.getContext('2d'), ground = document.createElement('canvas');
 ground.width = MW * TS; ground.height = MH * TS;
+let pt = null; // 鏡頭要平移到的位置
 let zt = null; // 按鈕縮放的目標 [倍率, 螢幕上固定不動的點]
 let dpr = 1, zoom = 0, cam = { x: 17 * TS, y: 10 * TS }, groundKey = '';
 const zmin = () => Math.max(1, cv.width / (MW * TS)), zmax = () => 3 * dpr;
@@ -141,6 +142,11 @@ function resize() { dpr = Math.min(3, devicePixelRatio || 1); cv.width = Math.ro
 const ro = new ResizeObserver(resize); ro.observe($('stage'));
 const toMap = (px, py) => [(px * dpr - cv.width / 2) / zoom + cam.x, (py * dpr - cv.height / 2) / zoom + cam.y];
 function zoomAt(z, p) { const a = toMap(...p); zoom = z; clampCam(); const b = toMap(...p); cam.x += a[0] - b[0]; cam.y += a[1] - b[1]; clampCam(); } // p 點下的地圖位置不動
+function easePan() { if (!pt) return; const x = cam.x, y = cam.y; cam.x += (pt[0] - cam.x) * .2; cam.y += (pt[1] - cam.y) * .2; clampCam(); if (Math.hypot(cam.x - x, cam.y - y) < .3) pt = null; }
+function focusObj(o) { // 讓建築出現在彈窗上方可見範圍的中間
+  const K = KIND[o.k], [a0, a1] = area(), X = (o.x + K.w / 2) * TS, Y = (o.y + K.h) * TS - (IMG[o.k]?.height || TS) / 2;
+  pt = [X, Y - ((a0 + a1) / 2 - cv.height / 2) / zoom];
+}
 function easeZoom() { if (!zt) return; const z = zoom + (zt[0] - zoom) * .25; if (Math.abs(zt[0] - z) < .01) { zoomAt(zt[0], zt[1]); zt = null; } else zoomAt(z, zt[1]); }
 
 // ---- 繪圖 ----
@@ -155,15 +161,15 @@ function drawObj(k, lv, x, y, now) {
 }
 const frameOf = (v, row, f) => [lookOf(v.look), f * 32, ROW[row] * 44];
 function man(v, x, y, row, f, k = 1) { const [im, sx, sy] = frameOf(v, row, f); ctx.drawImage(im, sx, sy, 32, 44, Math.round(x - 16 * k), Math.round(y - 42 * k), 32 * k, 44 * k); }
-function label(text, x, y, bg = '#fffaf0', fg = '#3a3450') { // 畫面座標（實體像素）上的小字牌
-  ctx.font = `700 ${12 * dpr}px "PingFang TC","Noto Sans TC",sans-serif`; const w = ctx.measureText(text).width + 10 * dpr, h = 18 * dpr;
+function label(text, x, y, bg = '#fffaf0', fg = '#3a3450', fs = 12) { // 畫面座標（實體像素）上的小字牌
+  ctx.font = `700 ${fs * dpr}px "PingFang TC","Noto Sans TC",sans-serif`; const w = ctx.measureText(text).width + 10 * dpr, h = (fs + 6) * dpr;
   ctx.fillStyle = bg; ctx.strokeStyle = '#3a3450'; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 5 * dpr); ctx.fill(); ctx.stroke();
   ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + dpr);
 }
 function drawVillage(now) {
   const gk = s.rev + '|' + s.land;
   if (gk !== groundKey) { groundKey = gk; paintGround(ground.getContext('2d'), s); }
-  easeZoom(); ctx.setTransform(zoom, 0, 0, zoom, Math.round(cv.width / 2 - cam.x * zoom), Math.round(cv.height / 2 - cam.y * zoom));
+  easeZoom(); easePan(); ctx.setTransform(zoom, 0, 0, zoom, Math.round(cv.width / 2 - cam.x * zoom), Math.round(cv.height / 2 - cam.y * zoom));
   ctx.drawImage(ground, 0, 0);
   if (mode) { // 建造時顯示棋盤格
     const n = landSize(s), m = (MW - n) / 2, x0 = m * TS, x1 = (m + n) * TS, y0 = TOP * TS, y1 = (TOP + n) * TS, t = 1 / Math.max(1, zoom / dpr);
@@ -236,7 +242,7 @@ function drawWorld(now) {
   REGIONS.forEach((R, i) => {
     if (!open(s, i)) return;
     const [x, y] = P(i), n = s.vs.filter(v => v.q?.tier === i && phase(v) === 'work').length, boss = s.qs.some(q => q.type === 'boss' && q.tier === i);
-    label(`${R.n} ★${s.reg[i].st}${n ? `・${n}人` : ''}`, x, y + 10 * u, boss ? '#ffd9d6' : '#fffaf0');
+    const st = s.reg[i].st, L = lvOf(i, st); label(`${R.n} ★${st}${n ? `・${n}人` : ''}`, x, y + 9 * u, boss ? '#ffd9d6' : '#fffaf0', '#3a3450', 11); label(`Lv.${L[0]}～${L[1]}`, x, y + 9 * u + 17 * dpr, '#3a3450dd', '#fff', 10);
   });
 }
 // 區域現場：背景依星級換色調，魔物走動，村民在現場打怪、採集、探索；魔王戰顯示血條
@@ -297,7 +303,7 @@ function center(p) { const K = KIND[mode.k], [x, y] = toMap(...p); mode.x = Math
 cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId); const p = local(e); ptr.set(e.pointerId, p);
   if (ptr.size === 1) {
-    drag = { p, cam: { ...cam }, moved: false, kind: view() === 'village' ? 'pan' : 'none' };
+    pt = null; drag = { p, cam: { ...cam }, moved: false, kind: view() === 'village' ? 'pan' : 'none' };
     if (brush() && (mode.erase || KIND[mode.k].road)) drag.kind = 'paint';
     else if (mode?.x != null) { const [x, y] = toMap(...p).map(cell), K = KIND[mode.k]; if (x >= mode.x && y >= mode.y && x < mode.x + K.w && y < mode.y + K.h) drag.kind = 'ghost'; }
   } else if (ptr.size === 2 && view() === 'village') { const [a, b] = [...ptr.values()]; zt = null; drag = { kind: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom, c: toMap((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), moved: true }; }
@@ -339,8 +345,8 @@ function tapAt(p) {
   const [x, y] = toMap(...p), v = s.vs.filter(v => !lastPos[v.id]?.hid).map(v => [Math.hypot(v.x - x, v.y - 18 - y), v]).sort((a, b) => a[0] - b[0])[0];
   if (v && v[0] < 24) { sel = { v: v[1].id }; ft = 'man'; return show('folk'); }
   let o = objAt(s, cell(x), cell(y)); if (!o) { const u = objAt(s, cell(x), cell(y) + 1); if (u && KIND[u.k].door) o = u; }
-  if (o?.k === 'guild') { sel = null; return show('quest'); }
-  sel = o ? { o: o.id } : null; show(o ? 'obj' : null); // 點空地關閉彈窗
+  if (o?.k === 'guild') { sel = null; show('quest'); return focusObj(o); }
+  sel = o ? { o: o.id } : null; show(o ? 'obj' : null); if (o) focusObj(o); // 點空地關閉彈窗
 }
 
 // ---- 介面 ----
@@ -459,7 +465,7 @@ function worldView() {
       <p class="dim">${lvRange(i, r.st)}・現場 ${n} 人・委託 ${qn}</p></button>`; }).join('')
     + (nx >= 0 ? `<section class="card"><h2>？？？</h2><p class="dim">討伐${REGIONS[nx - 1].n}的魔王後開通</p></section>` : '');
 }
-let gt = 'q', qr = 0; // 公會彈窗的子分頁、正在看的區域
+let gt = 'q', qr = 0, pst = {}; // pst：各區新委託的星級 // 公會彈窗的子分頁、正在看的區域
 function guildView() {
   const keep = s.qs.filter(q => !q.once).length, once = s.qs.filter(q => q.once && q.type !== 'boss').length, regs = REGIONS.filter((R, i) => open(s, i)), g = s.objs.find(o => o.k === 'guild');
   const seg = `<div class="seg" style="margin:0 0 10px">${[['q', '委託'], ['inv', `旅人 ${s.inv.length}`], ['obj', '公會建築']].map(([k, n]) => `<button class="b" data-a="gt:${k}" aria-pressed="${gt === k}">${n}</button>`).join('')}</div>`;
@@ -468,7 +474,7 @@ function guildView() {
   if (!open(s, qr)) qr = 0; const R = REGIONS[qr];
   return seg + `<p class="dim">常駐委託 ${keep}／${slots(s)}・單次委託 ${once}／${ONCE}</p>
   <div class="seg" style="grid-template-columns:repeat(${Math.min(5, regs.length)},minmax(0,1fr));margin:6px 0 10px">${regs.map(R => { const n = s.qs.filter(q => q.tier === R.i).length; return `<button class="b" style="font-size:13px;line-height:1.2;padding:2px" data-a="qr:${R.i}" aria-pressed="${qr === R.i}">${R.n}${n ? `<br><small>${n} 件</small>` : ''}</button>`; }).join('')}</div>
-  <h3>${R.n} <span class="dim">★${s.reg[qr].st}・${lvRange(qr, s.reg[qr].st)}</span></h3>
+  ${(() => { const st = s.reg[qr].st, ps = Math.min(st, pst[qr] || st); return `<h3>${R.n} <span class="dim">★${ps}・${lvRange(qr, ps)}</span></h3>${st > 1 ? `<p class="dim">新委託的星級（已發布的委託也可以在卡片上改）</p><div class="seg" style="grid-template-columns:repeat(${st},minmax(0,1fr));margin-bottom:8px">${[1, 2, 3, 4, 5].slice(0, st).map(n => `<button class="b" data-a="pst:${n}" aria-pressed="${ps === n}">★${n}</button>`).join('')}</div>` : ''}`; })()}
   ${s.qs.filter(q => q.tier === qr).map(questCard).join('') || '<p class="dim">這個區域還沒有委託</p>'}
   <div class="row"><button class="b add grow" data-a="post:keep" ${keep >= slots(s) ? 'disabled' : ''}>＋ 常駐委託</button><button class="b add grow" data-a="post:once" ${once >= ONCE ? 'disabled' : ''}>＋ 單次委託</button></div>
   ${msg ? `<p class="no">${msg}</p>` : ''}<p class="dim">魔王討伐、地圖升星：「世界」→ 點區域</p>`;
@@ -665,11 +671,19 @@ function show(t) {
   if (t !== tab) rsel = t === 'quest' ? rsel : null;
   tab = t; ask = msg = box = ''; document.body.classList.toggle('placing', !!mode); document.body.classList.toggle('world', t === 'world' && !mode);
   if (!t) document.body.classList.remove('tall');
-  $('sheet').hidden = !t && !mode;
+  $('sheet').hidden = (!t || (t === 'world' && rsel == null)) && !mode;
   $('sheetHead').innerHTML = mode || !t ? '' : `<h2>${TITLE()}</h2><button data-a="tall" aria-label="展開或收起">⇕</button><button data-a="close" aria-label="關閉">✕</button>`;
   document.querySelector('nav').innerHTML = Object.keys(TABS).map(k => `<button role="tab" data-a="tab:${k}" aria-selected="${k === t}"><img src="${FILES[TAB_IC[k]]}" alt="">${TABS[k]}</button>`).join('');
   last = ''; ui(true); $('panel').scrollTop = 0;
 }
+let sd = null; // 拖拉彈窗標題列：往上拉展開、往下拉收起或關閉
+$('sheetHead').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; sd = { y: e.clientY, h: $('sheet').getBoundingClientRect().height }; $('sheetHead').setPointerCapture?.(e.pointerId); });
+$('sheetHead').addEventListener('pointermove', e => { if (!sd) return; const S = $('sheet').style; S.maxHeight = 'none'; S.height = Math.max(60, Math.min(innerHeight - 150, sd.h - (e.clientY - sd.y))) + 'px'; });
+const sheetUp = e => {
+  if (!sd) return; const h = $('sheet').getBoundingClientRect().height, moved = Math.abs(e.clientY - sd.y) > 8; sd = null; $('sheet').style.height = $('sheet').style.maxHeight = '';
+  if (!moved) return; if (h < innerHeight * .22) { sel = null; slot = null; show(null); } else document.body.classList.toggle('tall', h > innerHeight * .6);
+};
+$('sheetHead').addEventListener('pointerup', sheetUp); $('sheetHead').addEventListener('pointercancel', sheetUp);
 function leave() { mode = null; show(tab); }
 function load(o) { s = o; groundKey = ''; for (const k in lastPos) delete lastPos[k]; for (const k in says) says[k].hidden = true; sel = null; mode = null; rsel = null; slot = null; }
 function start(m) { // 進入放置模式；建築先放在畫面中央附近第一個可放的位置
@@ -724,8 +738,9 @@ const ACT = {
   sort: k => { sort = k; },
   ft: k => { ft = k; sel = null; $('panel').scrollTop = 0; },
   land: () => expand(s),
-  reg: i => { rsel = +i; $('panel').scrollTop = 0; }, world: () => { rsel = null; },
-  post: kind => post(s, qr, kind),
+  reg: i => { rsel = +i; show('world'); }, world: () => { rsel = null; show('world'); },
+  post: kind => post(s, qr, kind, Math.min(s.reg[qr].st, pst[qr] || s.reg[qr].st)),
+  pst: n => { pst[qr] = +n; },
   boss: n => post(s, rsel, 'boss', +n),
   upstar: i => { msg = upStar(s, +i); },
   del: id => { s.qs = s.qs.filter(q => q.id !== +id || q.fight); },
