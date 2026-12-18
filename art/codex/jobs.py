@@ -92,13 +92,16 @@ JOBS.update({
     'dishes': ('A sheet of 10 food dish icons on an even grid of 5 columns x 2 rows, each centered in its cell with magenta around it, bold and readable at small size, each served on a plate or in a bowl. '
                'Row 1: hearty meat stew in a bowl, creamy mushroom soup, a wooden lunch box with rice and sausage, green herbal rice porridge, a cup of golden spiced tea. '
                'Row 2: shaved ice dessert with syrup, spicy red curry with rice, a seafood platter with shrimp and fish, a fluffy souffle pancake, a bubbling dark red hot pot.', ['ref.png']),
+    'icon': ('A square mobile app icon for a cozy fantasy village quest game, filling the whole square edge to edge (NO magenta, no rounded corners, no border). ABSOLUTELY NO TEXT anywhere: no letters, no words, no numbers, no runes, no scribbles on the scrolls, board, banner or signs; the papers are blank or show only simple pictures. '
+             'Composition: in the center a cute chibi young woman adventurer with a ponytail and a short sword, smiling, standing in front of a wooden quest notice board with a few pinned paper quest scrolls; '
+             'behind her a small village with red and thatched roofs and a guild hall with a crossed-swords banner; warm sunset sky, green grass. Bold, simple, readable at small size, strong silhouette.', ['ref.png', 'villager-ref.png']),
 })
 
 def run(name):
     out = os.path.join(RAW, name + '.png')
     if os.path.exists(out): return name, 'skip'
     prompt, imgs = JOBS[name]
-    msg = f'Use your image generation tool to create ONE image and save it in the current folder as {name}.png. Do not write code. {STYLE} {prompt}'
+    msg = f'Use your image generation tool to create ONE image and save it in the current folder as {name}.png. Do not write code. {STYLE if name != "icon" else STYLE.split(" Background must")[0]} {prompt}'
     r = subprocess.run(['codex', 'exec', '--skip-git-repo-check', '-s', 'workspace-write', '-C', RAW, msg, '-i', *imgs],
                        capture_output=True, text=True, encoding='utf8', errors='replace', timeout=900, shell=os.name == 'nt')
     return name, 'ok' if os.path.exists(out) else 'FAIL ' + r.stdout[-300:] + r.stderr[-300:]

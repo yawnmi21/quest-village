@@ -7,4 +7,5 @@ html = html.replace(/'(art\/[^']+\.png)'/g, (_, f) => has(f) ? `'data:image/png;
 if (/src="(?!data:)[^"$]+\.js"|'art\//.test(html)) throw Error('還有外部檔案沒包進去');
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'dist/index.html'), html);
+if (has('art/game/icon.png')) fs.copyFileSync(path.join(__dirname, 'art/game/icon.png'), path.join(__dirname, 'dist/apple-touch-icon.png')); // 加入主畫面的圖示
 console.log('dist/index.html', Math.round(html.length / 1024) + ' KB');

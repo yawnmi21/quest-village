@@ -85,7 +85,13 @@ def phase6():  # 高級裝飾、料理圖示
     if os.path.exists(raw('dishes')):
         for i, im in enumerate(sum(cells(key(Image.open(raw('dishes'))), 5, 2), [])): small(fit(im, h=30), f'i-dish{i}')
 
+def icon():  # 加入主畫面的圖示：裁成正方形，縮到 180×180
+    if not os.path.exists(os.path.join(RAW, 'icon.png')): return
+    im = Image.open(os.path.join(RAW, 'icon.png')).convert('RGB'); n = min(im.size)
+    im.crop(((im.width - n) // 2, (im.height - n) // 2, (im.width + n) // 2, (im.height + n) // 2)).resize((180, 180), Image.LANCZOS).save(os.path.join(OUT, 'icon.png'), optimize=True)
+
 if __name__ == '__main__' and sys.argv[1:] == ['phase6']: phase6(); sys.exit()
+if __name__ == '__main__' and sys.argv[1:] == ['icon']: icon(); sys.exit()
 if __name__ == '__main__':
     for k, w in BUILD.items():
         small(fit(key(Image.open(os.path.join(RAW, f'b-{k}.png'))), w * 32), f'b-{k}')
