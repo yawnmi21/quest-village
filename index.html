@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>委託村日記</title>
 <meta name="claude:search" content="A pixel-art village game in Traditional Chinese. The player is the village chief: recruit randomly generated adventurers, lay out buildings and roads on a tile grid, post ongoing or one-time quests across a 10-region world map with 5 star levels, send parties against bosses, equip and forge gear, and watch villagers level up to 999. Time passes only while the game is open.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#3a3450">
 <style>
 :root{color-scheme:light;--ink:#3a3450;--dim:#75697f;--bg:#f2d9a4;--card:#fffaf0;--line:#d8b878;--red:#d93f3a;--blue:#2f78b7;--ok:#2d7d46}
 *{box-sizing:border-box;min-width:0}
@@ -13,15 +14,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PingFang TC",
 header{flex:none;display:flex;justify-content:space-between;gap:6px;background:var(--ink);color:#fff;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;font-weight:700;font-variant-numeric:tabular-nums}
 header span{display:flex;align-items:center;gap:5px;white-space:nowrap}
 header img{width:22px;height:22px;image-rendering:pixelated}
-#stage{position:relative;flex:1 1 45%;overflow:hidden;background:#3f7d4b;touch-action:none}
-body.tall #stage{flex-basis:28%}
+#stage{position:relative;flex:1 1 60%;overflow:hidden;background:#3f7d4b;touch-action:none}
+body.tall #stage{flex-basis:30%}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .say{position:absolute;left:0;top:0;background:#fff;color:var(--ink);font-weight:600;font-size:13px;line-height:1.3;padding:3px 8px;border:2px solid var(--ink);border-radius:8px;white-space:nowrap;pointer-events:none}
 #zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:6px}#zoom[hidden]{display:none}
 #goal{flex:none;display:flex;align-items:center;gap:10px;background:#ffc857;font-weight:700;font-size:14px;padding:2px 4px 2px 14px}
 #goal span:first-child{flex:1}#goal span:nth-child(2){white-space:nowrap}
 #goal button{min-height:40px;min-width:44px;border:0;background:none;font-weight:700;font-size:18px;cursor:pointer}
-main{flex:1 1 47%;overflow-y:auto;padding:12px 14px 18px}
+main{flex:1 1 34%;overflow-y:auto;padding:12px 14px 18px}
 body.tall main{flex-basis:64%}
 body.placing main{flex:none;padding-bottom:12px}
 main>*{max-width:640px;margin-inline:auto}
@@ -122,8 +123,9 @@ const uncode = t => { try { return parse(decodeURIComponent(escape(atob(t.trim()
 // ---- 鏡頭：cam 是畫面中心的地圖座標，zoom 是一個圖素放大成幾個螢幕實體像素 ----
 const cv = $('cv'), ctx = cv.getContext('2d'), ground = document.createElement('canvas');
 ground.width = MW * TS; ground.height = MH * TS;
+let zt = null; // 按鈕縮放的目標 [倍率, 螢幕上固定不動的點]
 let dpr = 1, zoom = 0, cam = { x: 17 * TS, y: 10 * TS }, groundKey = '';
-const zmin = () => Math.max(1, Math.round(cv.width / (MW * TS))), zmax = () => Math.round(3 * dpr);
+const zmin = () => Math.max(1, cv.width / (MW * TS)), zmax = () => 3 * dpr;
 function clampCam() {
   zoom = Math.max(zmin(), Math.min(zmax(), zoom));
   const hw = cv.width / zoom / 2, hh = cv.height / zoom / 2, W = MW * TS, H = MH * TS;
@@ -132,6 +134,8 @@ function clampCam() {
 function resize() { dpr = Math.min(3, devicePixelRatio || 1); cv.width = Math.round($('stage').clientWidth * dpr); cv.height = Math.round($('stage').clientHeight * dpr); if (!zoom) zoom = Math.max(1, Math.round(cv.width / (11 * TS))); clampCam(); }
 const ro = new ResizeObserver(resize); ro.observe($('stage'));
 const toMap = (px, py) => [(px * dpr - cv.width / 2) / zoom + cam.x, (py * dpr - cv.height / 2) / zoom + cam.y];
+function zoomAt(z, p) { const a = toMap(...p); zoom = z; clampCam(); const b = toMap(...p); cam.x += a[0] - b[0]; cam.y += a[1] - b[1]; clampCam(); } // p 點下的地圖位置不動
+function easeZoom() { if (!zt) return; const z = zoom + (zt[0] - zoom) * .25; if (Math.abs(zt[0] - z) < .01) { zoomAt(zt[0], zt[1]); zt = null; } else zoomAt(z, zt[1]); }
 
 // ---- 繪圖 ----
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches, says = {}, lastPos = {};
@@ -153,7 +157,7 @@ function label(text, x, y, bg = '#fffaf0', fg = '#3a3450') { // 畫面座標（�
 function drawVillage(now) {
   const gk = s.rev + '|' + s.land;
   if (gk !== groundKey) { groundKey = gk; paintGround(ground.getContext('2d'), s); }
-  ctx.setTransform(zoom, 0, 0, zoom, Math.round(cv.width / 2 - cam.x * zoom), Math.round(cv.height / 2 - cam.y * zoom));
+  easeZoom(); ctx.setTransform(zoom, 0, 0, zoom, Math.round(cv.width / 2 - cam.x * zoom), Math.round(cv.height / 2 - cam.y * zoom));
   ctx.drawImage(ground, 0, 0);
   if (mode) { // 建造時顯示棋盤格
     const n = landSize(s), m = (MW - n) / 2, x0 = m * TS, x1 = (m + n) * TS, y0 = TOP * TS, y1 = (TOP + n) * TS, t = 1 / Math.max(1, zoom / dpr);
@@ -286,13 +290,13 @@ cv.addEventListener('pointerdown', e => {
     drag = { p, cam: { ...cam }, moved: false, kind: view() === 'village' ? 'pan' : 'none' };
     if (brush() && (mode.erase || KIND[mode.k].road)) drag.kind = 'paint';
     else if (mode?.x != null) { const [x, y] = toMap(...p).map(cell), K = KIND[mode.k]; if (x >= mode.x && y >= mode.y && x < mode.x + K.w && y < mode.y + K.h) drag.kind = 'ghost'; }
-  } else if (ptr.size === 2 && view() === 'village') { const [a, b] = [...ptr.values()]; drag = { kind: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom, c: toMap((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), moved: true }; }
+  } else if (ptr.size === 2 && view() === 'village') { const [a, b] = [...ptr.values()]; zt = null; drag = { kind: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom, c: toMap((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), moved: true }; }
 });
 cv.addEventListener('pointermove', e => {
   if (!ptr.has(e.pointerId) || !drag) return; const p = local(e); ptr.set(e.pointerId, p);
   if (drag.kind === 'pinch') {
     if (ptr.size < 2) return; const [a, b] = [...ptr.values()], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    zoom = Math.round(drag.zoom * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.d); clampCam();
+    zoom = drag.zoom * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.d; clampCam();
     const now = toMap(mx, my); cam.x += drag.c[0] - now[0]; cam.y += drag.c[1] - now[1]; clampCam(); return;
   }
   const dx = p[0] - drag.p[0], dy = p[1] - drag.p[1]; if (!drag.moved && Math.hypot(dx, dy) < 8) return;
@@ -311,7 +315,7 @@ const lift = e => {
   drag = ptr.size === 1 ? { p: [...ptr.values()][0], cam: { ...cam }, moved: true, kind: view() === 'village' ? 'pan' : 'none' } : null;
 };
 cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
-cv.addEventListener('wheel', e => { if (view() !== 'village') return; e.preventDefault(); const p = local(e), a = toMap(...p); zoom += e.deltaY < 0 ? 1 : -1; clampCam(); const b = toMap(...p); cam.x += a[0] - b[0]; cam.y += a[1] - b[1]; clampCam(); }, { passive: false });
+cv.addEventListener('wheel', e => { if (view() !== 'village') return; e.preventDefault(); zt = null; zoomAt(zoom * Math.exp(-e.deltaY / 400), local(e)); }, { passive: false });
 function tapAt(p) {
   if (view() === 'world') { // 點區域進入現場
     const x = p[0] * dpr, y = p[1] * dpr, B = worldBox; if (!B) return;
@@ -645,7 +649,7 @@ const ACT = {
   tab: t => { mode = null; sel = null; slot = null; if (t === 'quest' && tab === 'quest') rsel = null; show(t); },
   tall: () => { document.body.classList.toggle('tall'); },
   cat: k => { cat = k; },
-  zoom: d => { zoom += +d * Math.max(1, Math.round(dpr / 2)); clampCam(); },
+  zoom: d => { const z = (zt ? zt[0] : zoom) * (d > 0 ? 1.5 : 1 / 1.5); zt = [Math.max(zmin(), Math.min(zmax(), z)), [cv.width / dpr / 2, cv.height / dpr / 2]]; },
   pick: k => start({ k }), erase: () => start({ erase: 1 }), done: leave,
   ok: () => { const why = mode.id == null ? place(s, mode.k, mode.x, mode.y) : moveObj(s, mode.id, mode.x, mode.y); if (!why) { const id = mode.id ?? s.objs.at(-1).id; leave(); sel = { o: id }; show('build'); } },
   unsel: () => { sel = null; slot = null; ask = ''; },
