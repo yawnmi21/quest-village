@@ -47,6 +47,7 @@ button{font:inherit;color:inherit}
 .b:disabled{opacity:.45;cursor:default}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}.seg .b{padding:0 4px}.seg.s5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .add{width:100%;border-style:dashed;margin-bottom:8px}
+.sel{min-height:44px;padding:0 8px;font-size:15px;appearance:auto}
 .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
 .item{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px;font-weight:400;line-height:1.35;border-radius:12px}
 .item img{height:44px;max-width:100%;object-fit:contain;image-rendering:pixelated}
@@ -411,7 +412,7 @@ function placingView() {
 }
 function objView(o) {
   const K = KIND[o.k], up = K.up?.[o.lv - 1], c = charm(s, o), n = users(s, o), earn = CLERK_AT.includes(o.k), clerk = clerkOf(s, o);
-  return `<section class="card"><div class="row"><h2 class="grow">${K.n}${K.up ? ` <span class="dim">${lvName(o.lv)}</span>` : ''}</h2></div>
+  return `<section class="card">
   ${K.d ? `<p>${K.d[o.lv - 1]}</p>` : ''}${earn ? `<p class="dim">使用中 ${n} 人・裝飾加成 +${Math.round(c * 100)}%（上限 50%）</p><p class="dim">店員：${clerk ? `${esc(clerk.n)}（收入 +${Math.round(clerkBoost(s, o) * 100)}%）` : '無（村民退休時可指派）'}</p>` : ''}
   ${comboText(o)}${o.k === 'food' ? cookView() : ''}${o.k === 'church' ? churchView() : o.k === 'smith' ? smithView(o) : o.k === 'shop' || o.k === 'armor' ? shelfView(o) : ''}
   ${up ? `<p>${lvName(o.lv + 1)}：${K.d[o.lv]}</p><button class="b go" style="width:100%" data-a="up:${o.id}" ${afford(s, up) ? '' : 'disabled'}>升級　${costText(up).replace(/class="no"/g, '')}</button>` : K.up ? '<p class="yes">已達最高等級</p>' : ''}
@@ -444,13 +445,14 @@ function eventCard() {
   }
   return s.news && s.clock < s.news[1] ? `<section class="card"><p><b>${esc(s.news[0])}</b></p></section>` : '';
 }
+const starSel = (i, cur, attr) => `<select class="b sel grow" ${attr}>${[1, 2, 3, 4, 5].slice(0, s.reg[i].st).map(n => `<option value="${n}" ${n === cur ? 'selected' : ''}>★${n}　${lvRange(i, n)}</option>`).join('')}</select>`;
 function questCard(q) {
   const R = REGIONS[q.tier], boss = q.type === 'boss', js = s.vs.map(v => [v, judge(s, v, q)]), yes = js.filter(j => j[1].ok), no = js.filter(j => !j[1].ok), out = s.vs.filter(v => v.q?.id === q.id);
   const stars = s.reg[q.tier].st, tag = boss ? '<span class="tag boss">魔王</span>' : `<span class="tag ${q.once ? 'once' : ''}">${q.once ? '單次' : '常駐'}</span>`;
-  return `<section class="card"><div class="row"><h2 class="grow">${boss ? R.mon[2] : R.n + TYPES[q.type].n} <span class="dim">★${q.star}</span> ${tag}</h2><button class="b" data-a="del:${q.id}" ${q.fight ? 'disabled' : ''}>撤下</button></div>
+  return `<section class="card"><div class="row"><h2 class="grow">${boss ? R.mon[2] : R.n + TYPES[q.type].n} ${boss || stars < 2 ? `<span class="dim">★${q.star}</span> ` : ''}${tag}</h2><button class="b" data-a="del:${q.id}" ${q.fight ? 'disabled' : ''}>撤下</button></div>
   <p class="dim">推薦 ${lvRange(q.tier, q.star)}　${boss ? `${size(q)} 人組隊・全隊到齊才出發` : q.once ? '限 1 人・收益 ×2.5・材料 ×2' : '同時 2 人'}</p>
   ${boss ? '' : `<div class="seg">${['gather', 'hunt', 'explore'].map(k => `<button class="b" data-a="type:${q.id}:${k}" aria-pressed="${q.type === k}">${TYPES[k].n}</button>`).join('')}</div>`}
-  ${!boss && stars > 1 ? `<div class="seg" style="grid-template-columns:repeat(${stars},minmax(0,1fr))">${[1, 2, 3, 4, 5].slice(0, stars).map(n => `<button class="b" data-a="star:${q.id}:${n}" aria-pressed="${q.star === n}">★${n}</button>`).join('')}</div>` : ''}
+  ${!boss && stars > 1 ? `<div class="row" style="margin-top:6px"><span class="dim">星級</span>${starSel(q.tier, q.star, `data-star="${q.id}"`)}</div>` : ''}
   <div class="row" style="margin-top:8px"><span class="grow">報酬 <b>${num(q.r)}G</b>${boss ? '／人' : ''}<br><span class="dim">委託金 ${num(feeOf(q))}G・利潤 ${feeOf(q) - q.r * (boss ? size(q) : 1) >= 0 ? '+' : '−'}${num(Math.abs(feeOf(q) - q.r * (boss ? size(q) : 1)))}G</span></span><button class="b" data-a="pay:${q.id}:-1" aria-label="減少報酬">−</button><button class="b" data-a="pay:${q.id}:1" aria-label="增加報酬">＋</button></div>
   ${boss ? `<p>隊伍 ${out.length}／${size(q)}：${out.map(v => esc(v.n)).join('、') || '—'}${q.fight ? '<span class="tag boss">討伐中</span>' : ''}</p>` : out.length ? `<p class="dim">執行中：${out.map(v => esc(v.n)).join('、')}</p>` : ''}
   <p><span class="yes">想接：${yes.slice(0, 6).map(j => esc(j[0].n)).join('、') || '—'}${yes.length > 6 ? ` 等 ${yes.length} 人` : ''}</span></p>
@@ -468,21 +470,22 @@ function worldView() {
 let gt = 'q', qr = 0, pst = {}; // pst：各區新委託的星級 // 公會彈窗的子分頁、正在看的區域
 function guildView() {
   const keep = s.qs.filter(q => !q.once).length, once = s.qs.filter(q => q.once && q.type !== 'boss').length, regs = REGIONS.filter((R, i) => open(s, i)), g = s.objs.find(o => o.k === 'guild');
-  const seg = `<div class="seg" style="margin:0 0 10px">${[['q', '委託'], ['inv', `旅人 ${s.inv.length}`], ['obj', '公會建築']].map(([k, n]) => `<button class="b" data-a="gt:${k}" aria-pressed="${gt === k}">${n}</button>`).join('')}</div>`;
+  const seg = `<div class="seg" style="margin:0 0 10px">${[['q', '委託'], ['inv', `旅人 ${s.inv.length}`], ['obj', '升級・移動']].map(([k, n]) => `<button class="b" data-a="gt:${k}" aria-pressed="${gt === k}">${n}</button>`).join('')}</div>`;
   if (gt === 'inv') return seg + invView();
-  if (gt === 'obj' && g) return seg + objView(g);
+  if (gt === 'obj' && g) return seg + `<p class="dim">公會等級越高：常駐委託欄越多、來訪的旅人品級越好</p>` + objView(g);
   if (!open(s, qr)) qr = 0; const R = REGIONS[qr];
   return seg + `<p class="dim">常駐委託 ${keep}／${slots(s)}・單次委託 ${once}／${ONCE}</p>
   <div class="seg" style="grid-template-columns:repeat(${Math.min(5, regs.length)},minmax(0,1fr));margin:6px 0 10px">${regs.map(R => { const n = s.qs.filter(q => q.tier === R.i).length; return `<button class="b" style="font-size:13px;line-height:1.2;padding:2px" data-a="qr:${R.i}" aria-pressed="${qr === R.i}">${R.n}${n ? `<br><small>${n} 件</small>` : ''}</button>`; }).join('')}</div>
-  ${(() => { const st = s.reg[qr].st, ps = Math.min(st, pst[qr] || st); return `<h3>${R.n} <span class="dim">★${ps}・${lvRange(qr, ps)}</span></h3>${st > 1 ? `<p class="dim">新委託的星級（已發布的委託也可以在卡片上改）</p><div class="seg" style="grid-template-columns:repeat(${st},minmax(0,1fr));margin-bottom:8px">${[1, 2, 3, 4, 5].slice(0, st).map(n => `<button class="b" data-a="pst:${n}" aria-pressed="${ps === n}">★${n}</button>`).join('')}</div>` : ''}`; })()}
-  ${s.qs.filter(q => q.tier === qr).map(questCard).join('') || '<p class="dim">這個區域還沒有委託</p>'}
-  <div class="row"><button class="b add grow" data-a="post:keep" ${keep >= slots(s) ? 'disabled' : ''}>＋ 常駐委託</button><button class="b add grow" data-a="post:once" ${once >= ONCE ? 'disabled' : ''}>＋ 單次委託</button></div>
-  ${msg ? `<p class="no">${msg}</p>` : ''}<p class="dim">魔王討伐、地圖升星：「世界」→ 點區域</p>`;
+  <section class="card"><div class="row">${(() => { const st = s.reg[qr].st, ps = Math.min(st, pst[qr] || st); return st > 1 ? starSel(qr, ps, 'id="pst"') : `<span class="grow">${R.n} ★1・${lvRange(qr, 1)}</span>`; })()}</div>
+  <div class="row" style="margin-top:8px"><button class="b go grow" data-a="post:keep" ${keep >= slots(s) ? 'disabled' : ''}>＋ 常駐委託</button><button class="b go grow" data-a="post:once" ${once >= ONCE ? 'disabled' : ''}>＋ 單次委託</button></div></section>
+  ${msg ? `<p class="no">${msg}</p>` : ''}
+  ${s.qs.filter(q => q.tier === qr).slice().reverse().map(questCard).join('') || '<p class="dim">這個區域還沒有委託</p>'}
+  <p class="dim">魔王討伐、地圖升星：「世界」→ 點區域</p>`;
 }
 function regionView(i) {
   const R = REGIONS[i], r = s.reg[i], bq = s.qs.find(q => q.type === 'boss' && q.tier === i);
   const bossStars = [1, 2, 3, 4, 5].filter(n => n <= r.st && bossOpen(s, i, n)), [sg, , , sm] = starCost(s, i);
-  return `<div class="row" style="margin-bottom:8px"><button class="b" data-a="world">‹ 世界地圖</button><h2 class="grow">${R.n} <span class="dim">★${r.st}・${lvRange(i, r.st)}</span></h2></div>
+  return `<div class="row" style="margin-bottom:8px"><button class="b" data-a="world">‹ 世界地圖</button><span class="grow dim">推薦 ${lvRange(i, r.st)}</span></div>
   <p class="dim">特產：${MATS[R.m]}・魔物：${R.mon[0]}、${R.mon[1]}</p>
   <button class="b add" data-a="qreg:${i}">這裡的委託 ${s.qs.filter(q => q.tier === i && q.type !== 'boss').length} 件・到公會發布 ›</button>
   <section class="card"><div class="row"><img src="${FILES[`m-${i}-2`]}" alt="" style="height:48px;image-rendering:pixelated"><div class="grow"><h2>魔王：${R.mon[2]}</h2>
@@ -653,13 +656,16 @@ const DOT = { // 底部按鈕的紅點：有事可做
   bag: () => s.items.length >= BAG - 5,
   world: () => s.reg.some((r, i) => open(s, i) && ((r.ex >= LAIR && r.win < r.st && !s.qs.some(q => q.type === 'boss' && q.tier === i)) || (r.st < 5 && r.frag && r.win >= r.st && afford(s, starCost(s, i))))),
 };
-const TITLE = () => tab === 'obj' ? (KIND[s.objs.find(o => o.id === sel?.o)?.k]?.n || '') : tab === 'quest' ? '公會' : tab === 'log' ? '日報・設定' : TABS[tab];
+const objTitle = o => o ? KIND[o.k].n + (KIND[o.k].up ? ` <span class="dim">${lvName(o.lv)}</span>` : '') : '';
+const TITLE = () => tab === 'obj' ? objTitle(s.objs.find(o => o.id === sel?.o)) : tab === 'quest' ? objTitle(s.objs.find(o => o.k === 'guild')) || '公會'
+  : tab === 'world' && rsel != null ? `${REGIONS[rsel].n} <span class="dim">★${s.reg[rsel].st}</span>` : tab === 'log' ? '日報・設定' : TABS[tab];
 function ui(force) {
   if (!ready) return;
   $('hud').innerHTML = [['gold', '金幣'], ['wood', '木材'], ['hide', '獸材'], ['fame', '名聲']].map(([k, n]) => `<span><img src="${FILES[k]}" alt="${n}">${num(s[k])}</span>`).join('');
   const g = $('goal').children; g[0].textContent = '目標：' + (GOALS.find(g => !g[0](s))?.[1] || '自由經營村莊'); g[1].textContent = `第 ${day(s)} 天`;
   cv.setAttribute('aria-label', { village: '村莊地圖，可拖曳與縮放', world: '世界地圖，點區域進入現場', region: '區域現場' }[view()]);
   if (['TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return; // 貼上存檔、選人時不重畫
+  if ($('title') && tab) { const h = TITLE(); if ($('title').innerHTML !== h) $('title').innerHTML = h; } // 升級、切換區域後標題跟著變
   for (const b of document.querySelectorAll('nav button')) b.classList.toggle('dot', !!DOT[b.dataset.a.slice(4)]?.());
   if (force || Date.now() >= down) { const f = topCard(); if (f !== lastF) { lastF = f; $('float').innerHTML = f; } }
   const html = mode ? placingView() : tab ? VIEW[tab]() : '';
@@ -672,7 +678,7 @@ function show(t) {
   tab = t; ask = msg = box = ''; document.body.classList.toggle('placing', !!mode); document.body.classList.toggle('world', t === 'world' && !mode);
   if (!t) document.body.classList.remove('tall');
   $('sheet').hidden = (!t || (t === 'world' && rsel == null)) && !mode;
-  $('sheetHead').innerHTML = mode || !t ? '' : `<h2>${TITLE()}</h2><button data-a="tall" aria-label="展開或收起">⇕</button><button data-a="close" aria-label="關閉">✕</button>`;
+  $('sheetHead').innerHTML = mode || !t ? '' : `<h2 id="title">${TITLE()}</h2><button data-a="tall" aria-label="展開或收起">⇕</button><button data-a="close" aria-label="關閉">✕</button>`;
   document.querySelector('nav').innerHTML = Object.keys(TABS).map(k => `<button role="tab" data-a="tab:${k}" aria-selected="${k === t}"><img src="${FILES[TAB_IC[k]]}" alt="">${TABS[k]}</button>`).join('');
   last = ''; ui(true); $('panel').scrollTop = 0;
 }
@@ -762,6 +768,8 @@ const ACT = {
 };
 document.addEventListener('input', e => { if (e.target.id === 'code') paste = e.target.value; });
 document.addEventListener('change', e => { if (e.target.id === 'craftEx') { ce = e.target.value; e.target.blur(); ui(true); }
+  if (e.target.dataset.star) { ACT.star(e.target.dataset.star, e.target.value); e.target.blur(); ui(true); saveLocal(); }
+  if (e.target.id === 'pst') { pst[qr] = +e.target.value; e.target.blur(); ui(true); }
   if (e.target.id === 'wedA' || e.target.id === 'wedB') { const v = e.target.value === '' ? null : +e.target.value; if (e.target.id === 'wedA') wa = v; else wb = v; e.target.blur(); ui(true); } });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
